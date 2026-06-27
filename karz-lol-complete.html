@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kArz.lol — make your profile</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080808;--surface:#110a0a;--surface2:#1a0e0e;
+  --border:#2a1010;--border2:#3a1515;
+  --text:#f0f0f0;--muted:#664444;
+  --accent:#ff2020;--accent2:#cc1515;--radius:10px;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;min-height:100vh;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* UTILITIES */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:.55rem 1.1rem;border-radius:var(--radius);font-family:'Space Grotesk',sans-serif;font-size:.875rem;font-weight:600;cursor:pointer;transition:all .2s;border:none;text-decoration:none}
+.btn-accent{background:linear-gradient(135deg,#ff2020,#cc0000);color:#fff;box-shadow:0 0 18px rgba(255,32,32,.25)}
+.btn-accent:hover{background:linear-gradient(135deg,#ff3a3a,#dd1111);box-shadow:0 0 28px rgba(255,32,32,.4);transform:translateY(-1px)}
+.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border2)}
+.btn-ghost:hover{border-color:var(--accent);background:var(--surface)}
+.card{background:var(--surface);border:1px solid var(--border2);border-radius:14px;padding:1.25rem}
+.input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:.6rem .85rem;color:var(--text);font-size:.875rem;font-family:'Space Grotesk',sans-serif;outline:none;transition:border-color .2s}
+.input:focus{border-color:var(--accent)}
+.input::placeholder{color:var(--muted)}
+.label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:5px;font-weight:500}
+.err{color:#ff6060;font-size:.8rem;margin-top:.5rem}
+.spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+.page{display:none;animation:fadeIn .25s ease}
+.page.active{display:block}
+
+/* NAV */
+#nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:0 2rem;height:60px;background:rgba(8,8,8,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.nav-logo{font-family:'Space Mono',monospace;font-size:1.1rem;font-weight:700;background:linear-gradient(90deg,#ff2020,#ff6060);-webkit-background-clip:text;-webkit-text-fill-color:transparent;cursor:pointer}
+.nav-links{display:flex;align-items:center;gap:1.25rem}
+.nav-links a,.nav-links span{color:var(--muted);font-size:.875rem;font-weight:500;cursor:pointer;transition:color .2s}
+.nav-links a:hover,.nav-links span:hover{color:var(--text)}
+
+/* HERO */
+.hero-glow{position:absolute;top:0;left:50%;transform:translateX(-50%);width:700px;height:400px;background:radial-gradient(ellipse at center top,rgba(255,32,32,.1) 0%,transparent 70%);pointer-events:none}
+.hero-line{position:absolute;top:0;left:50%;transform:translateX(-50%);width:1px;height:500px;background:linear-gradient(to bottom,transparent,rgba(255,32,32,.4),transparent);pointer-events:none}
+.badge-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;background:rgba(255,32,32,.08);border:1px solid rgba(255,32,32,.25);border-radius:999px;font-size:.75rem;font-weight:600;color:#ff4040;letter-spacing:.08em;text-transform:uppercase;margin-bottom:1.5rem}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:#ff2020;box-shadow:0 0 6px #ff2020;animation:pulse 2s infinite;display:inline-block}
+.profile-link-row{display:flex;align-items:center;gap:10px;padding:.6rem .9rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;font-size:.85rem;transition:all .2s;cursor:pointer}
+.profile-link-row:hover{border-color:var(--accent);background:rgba(255,32,32,.06);transform:translateX(3px)}
+.section-label{font-size:.75rem;font-weight:600;color:#ff3030;text-transform:uppercase;letter-spacing:.12em;margin-bottom:.75rem}
+.section-title{font-size:clamp(1.6rem,3.5vw,2.5rem);font-weight:700;letter-spacing:-.02em;margin-bottom:.75rem}
+.section-sub{font-size:1rem;color:var(--muted);max-width:480px;line-height:1.6;margin-bottom:3rem}
+
+/* DASHBOARD */
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start}
+.theme-opt{border-radius:10px;overflow:hidden;cursor:pointer;transition:border-color .2s}
+
+/* PUBLIC PROFILE */
+#profile-page{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem 1rem}
+
+@media(max-width:700px){
+  #nav{padding:0 1rem}
+  .nav-links .hide-mobile{display:none}
+  .dash-grid{grid-template-columns:1fr!important}
+  .demo-grid{grid-template-columns:1fr!important}
+  .feat-grid{grid-template-columns:1fr 1fr!important}
+}
+@media(max-width:480px){
+  .feat-grid{grid-template-columns:1fr!important}
+  .themes-grid{grid-template-columns:repeat(2,1fr)!important}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav id="nav">
+  <div class="nav-logo" onclick="navigate('home')">kArz.lol</div>
+  <div class="nav-links">
+    <a class="hide-mobile" onclick="navigate('home'); setTimeout(()=>document.getElementById('features')?.scrollIntoView({behavior:'smooth'}),100)">Features</a>
+    <a class="hide-mobile" onclick="navigate('home'); setTimeout(()=>document.getElementById('themes')?.scrollIntoView({behavior:'smooth'}),100)">Themes</a>
+    <span id="nav-login-btn" onclick="navigate('login')">Log in</span>
+    <span id="nav-dashboard-btn" style="display:none" onclick="navigate('dashboard')" class="btn btn-ghost" style="padding:.4rem .9rem;font-size:.82rem">Dashboard</span>
+    <span id="nav-signup-btn" onclick="navigate('signup')" class="btn btn-accent" style="padding:.45rem 1rem;font-size:.85rem">Get started</span>
+    <span id="nav-logout-btn" style="display:none" onclick="logout()" class="btn btn-ghost" style="padding:.4rem .9rem;font-size:.82rem">Log out</span>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════ HOME PAGE ═══ -->
+<div id="page-home" class="page active" style="padding-top:60px">
+
+  <!-- HERO -->
+  <section style="padding:80px 2rem 60px;text-align:center;position:relative;overflow:hidden">
+    <div class="hero-glow"></div>
+    <div class="hero-line"></div>
+    <div class="badge-pill"><span class="badge-dot"></span>Free forever</div>
+    <h1 style="font-size:clamp(2.8rem,7vw,5.5rem);font-weight:700;line-height:1.05;letter-spacing:-.03em;margin-bottom:1.25rem">
+      Your link in bio,<br>
+      <span style="background:linear-gradient(135deg,#ff2020,#ff7070);-webkit-background-clip:text;-webkit-text-fill-color:transparent">locked and loaded.</span>
+    </h1>
+    <p style="font-size:1.1rem;color:var(--muted);max-width:480px;margin:0 auto 2.5rem;line-height:1.65">One link. Every platform. Build your profile in seconds — no fluff, no filler.</p>
+    <div style="display:flex;align-items:center;justify-content:center;gap:.75rem;flex-wrap:wrap;margin-bottom:2rem">
+      <button class="btn btn-accent" style="padding:.7rem 1.5rem;font-size:.95rem" onclick="navigate('signup')">Claim your page →</button>
+      <button class="btn btn-ghost" style="padding:.7rem 1.5rem;font-size:.95rem" onclick="document.getElementById('preview').scrollIntoView({behavior:'smooth'})">See an example</button>
+    </div>
+    <div style="display:flex;max-width:400px;margin:0 auto;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden">
+      <span style="padding:.7rem 1rem;color:var(--muted);font-family:monospace;font-size:.85rem;border-right:1px solid var(--border2);white-space:nowrap">kArz.lol/</span>
+      <input class="input" style="border-radius:0;border:none;flex:1" placeholder="yourname" id="hero-claim-input">
+      <button onclick="heroClaim()" style="padding:.7rem 1rem;background:linear-gradient(135deg,#ff2020,#cc0000);color:#fff;border:none;font-family:'Space Grotesk',sans-serif;font-size:.8rem;font-weight:700;cursor:pointer;white-space:nowrap">Claim</button>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <div style="display:flex;justify-content:center;gap:3rem;padding:2rem;border-top:1px solid var(--border);border-bottom:1px solid var(--border);flex-wrap:wrap">
+    <div style="text-align:center"><div style="font-size:1.8rem;font-weight:700;font-family:monospace;background:linear-gradient(135deg,#ff2020,#ff7070);-webkit-background-clip:text;-webkit-text-fill-color:transparent">42k</div><div style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:2px">Profiles created</div></div>
+    <div style="text-align:center"><div style="font-size:1.8rem;font-weight:700;font-family:monospace;background:linear-gradient(135deg,#ff2020,#ff7070);-webkit-background-clip:text;-webkit-text-fill-color:transparent">1.2M</div><div style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:2px">Monthly visits</div></div>
+    <div style="text-align:center"><div style="font-size:1.8rem;font-weight:700;font-family:monospace;background:linear-gradient(135deg,#ff2020,#ff7070);-webkit-background-clip:text;-webkit-text-fill-color:transparent">99%</div><div style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:2px">Uptime</div></div>
+    <div style="text-align:center"><div style="font-size:1.8rem;font-weight:700;font-family:monospace;background:linear-gradient(135deg,#ff2020,#ff7070);-webkit-background-clip:text;-webkit-text-fill-color:transparent">∞</div><div style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:2px">Free forever</div></div>
+  </div>
+
+  <!-- PREVIEW -->
+  <section id="preview" style="padding:80px 2rem;max-width:1100px;margin:0 auto">
+    <div class="section-label">Live preview</div>
+    <h2 class="section-title">A profile that hits different</h2>
+    <p class="section-sub">Clean, fast, and fully yours. Add your links, socials, and bio — done in under a minute.</p>
+    <div class="demo-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:start">
+      <div id="demo-card" style="background:var(--surface);border:1px solid var(--border2);border-radius:18px;overflow:hidden;transition:transform .25s cubic-bezier(.23,1,.32,1),box-shadow .25s ease">
+        <div style="height:100px;background:linear-gradient(135deg,#1a0000,#2a0505,#0d0000);position:relative;overflow:hidden">
+          <div style="position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent,transparent 20px,rgba(255,32,32,.04) 20px,rgba(255,32,32,.04) 21px)"></div>
+          <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#ff2020,#800000);border:3px solid var(--surface);position:absolute;bottom:-36px;left:20px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;box-shadow:0 0 20px rgba(255,32,32,.4)">🎯</div>
+        </div>
+        <div style="padding:48px 20px 20px">
+          <div style="font-size:1.15rem;font-weight:700;margin-bottom:2px">xX_kArz_Xx</div>
+          <div style="font-size:.8rem;color:var(--muted);font-family:monospace;margin-bottom:.75rem">kArz.lol/karz</div>
+          <div style="font-size:.85rem;color:#aa7777;line-height:1.55;margin-bottom:1.25rem">just vibing. content creator · gamer · 19</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1.25rem">
+            <span style="padding:3px 10px;border-radius:999px;font-size:.7rem;font-weight:600;background:rgba(255,32,32,.12);color:#ff6060;border:1px solid rgba(255,32,32,.25)">✓ Verified</span>
+            <span style="padding:3px 10px;border-radius:999px;font-size:.7rem;font-weight:600;background:rgba(255,32,32,.06);color:#cc4444;border:1px solid rgba(255,32,32,.15)">🔴 Live</span>
+            <span style="padding:3px 10px;border-radius:999px;font-size:.7rem;font-weight:600;background:var(--surface2);color:var(--muted);border:1px solid var(--border)">Creator</span>
+          </div>
+          <div class="profile-link-row"><div style="width:28px;height:28px;border-radius:6px;background:#1a0a0a;display:flex;align-items:center;justify-content:center">📺</div>YouTube — Subscribe<span style="margin-left:auto;color:var(--muted)">→</span></div>
+          <div class="profile-link-row"><div style="width:28px;height:28px;border-radius:6px;background:#1a0010;display:flex;align-items:center;justify-content:center">🎮</div>Twitch — Watch Live<span style="margin-left:auto;color:var(--muted)">→</span></div>
+          <div class="profile-link-row"><div style="width:28px;height:28px;border-radius:6px;background:#0a0a1a;display:flex;align-items:center;justify-content:center">🐦</div>Twitter / X<span style="margin-left:auto;color:var(--muted)">→</span></div>
+          <div class="profile-link-row"><div style="width:28px;height:28px;border-radius:6px;background:#1a0a00;display:flex;align-items:center;justify-content:center">📸</div>Instagram<span style="margin-left:auto;color:var(--muted)">→</span></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:1rem">
+        <div class="card"><div style="font-size:.8rem;color:var(--muted);margin-bottom:.5rem">Total views today</div><div style="font-size:2rem;font-weight:700;font-family:monospace">2,847</div><div style="font-size:.75rem;color:#ff4444;margin-top:4px">↑ 14% from yesterday</div></div>
+        <div class="card">
+          <div style="font-size:.8rem;color:var(--muted);margin-bottom:.75rem">Top links clicked</div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:.8rem;flex:1">YouTube</span><div style="flex:2;height:5px;background:var(--surface2);border-radius:3px;overflow:hidden"><div style="height:100%;width:72%;background:linear-gradient(90deg,#ff2020,#cc0000);border-radius:3px"></div></div><span style="font-size:.75rem;color:var(--muted);min-width:30px;text-align:right">72%</span></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:.8rem;flex:1">Twitch</span><div style="flex:2;height:5px;background:var(--surface2);border-radius:3px;overflow:hidden"><div style="height:100%;width:18%;background:linear-gradient(90deg,#ff2020,#cc0000);border-radius:3px;opacity:.6"></div></div><span style="font-size:.75rem;color:var(--muted);min-width:30px;text-align:right">18%</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:.8rem;flex:1">Twitter</span><div style="flex:2;height:5px;background:var(--surface2);border-radius:3px;overflow:hidden"><div style="height:100%;width:10%;background:linear-gradient(90deg,#ff2020,#cc0000);border-radius:3px;opacity:.35"></div></div><span style="font-size:.75rem;color:var(--muted);min-width:30px;text-align:right">10%</span></div>
+        </div>
+        <div class="card"><div style="font-size:.8rem;color:var(--muted);margin-bottom:.5rem">Your link</div><code style="font-family:monospace;font-size:.85rem;color:#ff4444">kArz.lol/karz</code></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="features" style="padding:80px 2rem;max-width:1100px;margin:0 auto">
+    <div class="section-label">Why kArz.lol</div>
+    <h2 class="section-title">Everything you need. Nothing you don't.</h2>
+    <p class="section-sub">Built for people who want a clean profile without the bloat.</p>
+    <div class="feat-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:16px;overflow:hidden">
+      <div style="background:var(--bg);padding:1.75rem"><div style="width:38px;height:38px;border-radius:8px;background:rgba(255,32,32,.08);border:1px solid rgba(255,32,32,.18);display:flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:1rem">⚡</div><h3 style="font-size:.95rem;font-weight:600;margin-bottom:.4rem">Instant setup</h3><p style="font-size:.82rem;color:var(--muted);line-height:1.55">Pick a name, add your links. Live in under 60 seconds.</p></div>
+      <div style="background:var(--bg);padding:1.75rem"><div style="width:38px;height:38px;border-radius:8px;background:rgba(255,32,32,.08);border:1px solid rgba(255,32,32,.18);display:flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:1rem">🎨</div><h3 style="font-size:.95rem;font-weight:600;margin-bottom:.4rem">Custom themes</h3><p style="font-size:.82rem;color:var(--muted);line-height:1.55">Dark, minimal, neon, and more. Full color control on Pro.</p></div>
+      <div style="background:var(--bg);padding:1.75rem"><div style="width:38px;height:38px;border-radius:8px;background:rgba(255,32,32,.08);border:1px solid rgba(255,32,32,.18);display:flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:1rem">📊</div><h3 style="font-size:.95rem;font-weight:600;margin-bottom:.4rem">Analytics</h3><p style="font-size:.82rem;color:var(--muted);line-height:1.55">See who clicks what, where they're from, and when.</p></div>
+      <div style="background:var(--bg);padding:1.75rem"><div style="width:38px;height:38px;border-radius:8px;background:rgba(255,32,32,.08);border:1px solid rgba(255,32,32,.18);display:flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:1rem">🔗</div><h3 style="font-size:.95rem;font-weight:600;margin-bottom:.4rem">Unlimited links</h3><p style="font-size:.82rem;color:var(--muted);line-height:1.55">Add as many links as you want. No paywalls, no limits.</p></div>
+      <div style="background:var(--bg);padding:1.75rem"><div style="width:38px;height:38px;border-radius:8px;background:rgba(255,32,32,.08);border:1px solid rgba(255,32,32,.18);display:flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:1rem">✦</div><h3 style="font-size:.95rem;font-weight:600;margin-bottom:.4rem">Verified badge</h3><p style="font-size:.82rem;color:var(--muted);line-height:1.55">Get verified and stand out in searches.</p></div>
+      <div style="background:var(--bg);padding:1.75rem"><div style="width:38px;height:38px;border-radius:8px;background:rgba(255,32,32,.08);border:1px solid rgba(255,32,32,.18);display:flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:1rem">🛡️</div><h3 style="font-size:.95rem;font-weight:600;margin-bottom:.4rem">Custom domain</h3><p style="font-size:.82rem;color:var(--muted);line-height:1.55">Connect your own domain and make it fully yours on Pro.</p></div>
+    </div>
+  </section>
+
+  <!-- THEMES -->
+  <section id="themes" style="padding:80px 2rem;max-width:1100px;margin:0 auto">
+    <div class="section-label">Themes</div>
+    <h2 class="section-title">Your vibe, your style</h2>
+    <p class="section-sub">Pick a theme or mix your own colors. Every profile looks distinct.</p>
+    <div class="themes-grid" style="display:grid;grid-template-columns:repeat(6,1fr);gap:1rem">
+      <div id="tc0" class="theme-opt" style="border:1px solid var(--border2)"><div style="height:110px;background:#080808;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:1rem"><div style="height:5px;border-radius:999px;width:70%;background:linear-gradient(90deg,#ff2020,#800000)"></div><div style="height:5px;border-radius:999px;width:50%;background:#ff2020;opacity:.6"></div><div style="height:5px;border-radius:999px;width:40%;background:#ff2020;opacity:.35"></div></div><div style="font-size:.75rem;font-weight:600;padding:.5rem .75rem;background:var(--surface2);border-top:1px solid var(--border);text-align:center">Crimson ✦</div></div>
+      <div id="tc1" class="theme-opt" style="border:1px solid var(--border2)"><div style="height:110px;background:#0a0a0a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:1rem"><div style="height:5px;border-radius:999px;width:70%;background:#c8ff00"></div><div style="height:5px;border-radius:999px;width:50%;background:#c8ff00;opacity:.6"></div><div style="height:5px;border-radius:999px;width:40%;background:#c8ff00;opacity:.35"></div></div><div style="font-size:.75rem;font-weight:600;padding:.5rem .75rem;background:var(--surface2);border-top:1px solid var(--border);text-align:center">Loaded</div></div>
+      <div id="tc2" class="theme-opt" style="border:1px solid var(--border2)"><div style="height:110px;background:#0a0010;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:1rem"><div style="height:5px;border-radius:999px;width:70%;background:#a855f7"></div><div style="height:5px;border-radius:999px;width:50%;background:#a855f7;opacity:.6"></div><div style="height:5px;border-radius:999px;width:40%;background:#a855f7;opacity:.35"></div></div><div style="font-size:.75rem;font-weight:600;padding:.5rem .75rem;background:var(--surface2);border-top:1px solid var(--border);text-align:center">Grape</div></div>
+      <div id="tc3" class="theme-opt" style="border:1px solid var(--border2)"><div style="height:110px;background:#08080f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:1rem"><div style="height:5px;border-radius:999px;width:70%;background:#3b82f6"></div><div style="height:5px;border-radius:999px;width:50%;background:#3b82f6;opacity:.6"></div><div style="height:5px;border-radius:999px;width:40%;background:#3b82f6;opacity:.35"></div></div><div style="font-size:.75rem;font-weight:600;padding:.5rem .75rem;background:var(--surface2);border-top:1px solid var(--border);text-align:center">Frost</div></div>
+      <div id="tc4" class="theme-opt" style="border:1px solid var(--border2)"><div style="height:110px;background:#0f0800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:1rem"><div style="height:5px;border-radius:999px;width:70%;background:#f97316"></div><div style="height:5px;border-radius:999px;width:50%;background:#f97316;opacity:.6"></div><div style="height:5px;border-radius:999px;width:40%;background:#f97316;opacity:.35"></div></div><div style="font-size:.75rem;font-weight:600;padding:.5rem .75rem;background:var(--surface2);border-top:1px solid var(--border);text-align:center">Blaze</div></div>
+      <div id="tc5" class="theme-opt" style="border:1px solid var(--border2)"><div style="height:110px;background:#f5f5f5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:1rem"><div style="height:5px;border-radius:999px;width:70%;background:#111"></div><div style="height:5px;border-radius:999px;width:50%;background:#111;opacity:.6"></div><div style="height:5px;border-radius:999px;width:40%;background:#111;opacity:.35"></div></div><div style="font-size:.75rem;font-weight:600;padding:.5rem .75rem;background:var(--surface2);border-top:1px solid var(--border);text-align:center">Whiteout</div></div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section style="padding:100px 2rem;text-align:center;position:relative;overflow:hidden">
+    <div style="position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:800px;height:300px;background:radial-gradient(ellipse at center bottom,rgba(255,32,32,.08) 0%,transparent 70%);pointer-events:none"></div>
+    <div class="section-label" style="margin-bottom:1rem">Free forever</div>
+    <h2 style="font-size:clamp(2rem,5vw,3.5rem);font-weight:700;letter-spacing:-.03em;margin-bottom:1rem">Grab your spot<br>before it's gone.</h2>
+    <p style="color:var(--muted);font-size:1rem;margin-bottom:2rem">Good names go fast. Claim yours now.</p>
+    <div style="display:flex;max-width:380px;margin:0 auto;background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden">
+      <span style="padding:.75rem 1rem;color:var(--muted);font-family:monospace;font-size:.85rem;border-right:1px solid var(--border2);white-space:nowrap">kArz.lol/</span>
+      <input class="input" style="border-radius:0;border:none;flex:1;min-width:0" placeholder="yourname" id="cta-claim-input">
+      <button onclick="ctaClaim()" style="padding:.75rem 1.1rem;background:linear-gradient(135deg,#ff2020,#cc0000);color:#fff;border:none;font-family:'Space Grotesk',sans-serif;font-size:.82rem;font-weight:700;cursor:pointer;white-space:nowrap">Claim →</button>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer style="border-top:1px solid var(--border);padding:2rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+    <div style="font-family:'Space Mono',monospace;font-weight:700;font-size:.95rem;background:linear-gradient(90deg,#ff2020,#ff6060);-webkit-background-clip:text;-webkit-text-fill-color:transparent">kArz.lol</div>
+    <p style="font-size:.78rem;color:var(--muted)">Made with ✦ · <a href="#" style="color:var(--muted)">Terms</a> · <a href="#" style="color:var(--muted)">Privacy</a></p>
+  </footer>
+</div>
+
+<!-- ═══════════════════════════════════════ SIGNUP PAGE ═══ -->
+<div id="page-signup" class="page" style="padding-top:60px">
+  <div style="min-height:calc(100vh - 60px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;position:relative;overflow:hidden">
+    <div style="position:absolute;top:10%;left:50%;transform:translateX(-50%);width:600px;height:400px;background:radial-gradient(ellipse,rgba(255,32,32,.08) 0%,transparent 70%);pointer-events:none"></div>
+    <div style="font-family:'Space Mono',monospace;font-weight:700;font-size:1.4rem;background:linear-gradient(90deg,#ff2020,#ff6060);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:2rem;cursor:pointer" onclick="navigate('home')">kArz.lol</div>
+    <div class="card" style="width:100%;max-width:420px;border-radius:18px;padding:2rem;box-shadow:0 0 40px rgba(255,32,32,.1)">
+      <h1 style="font-size:1.4rem;font-weight:700;margin-bottom:.4rem">Create your profile</h1>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1.75rem">Free forever. No credit card needed.</p>
+
+      <div style="margin-bottom:1rem">
+        <label class="label">Choose your URL</label>
+        <div id="username-field-wrap" style="display:flex;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;overflow:hidden;transition:border-color .2s">
+          <span style="padding:.6rem .75rem;color:var(--muted);font-family:monospace;font-size:.82rem;border-right:1px solid var(--border2);white-space:nowrap">kArz.lol/</span>
+          <input class="input" style="border:none;border-radius:0;flex:1;background:transparent" placeholder="yourname" id="signup-username" oninput="checkUsername(this.value)" maxlength="30">
+          <span id="username-status" style="padding:.6rem .75rem;font-size:.8rem;display:flex;align-items:center;min-width:32px"></span>
+        </div>
+        <div id="username-msg" style="font-size:.8rem;margin-top:.4rem"></div>
+      </div>
+
+      <div style="margin-bottom:1rem">
+        <label class="label">Email</label>
+        <input class="input" type="email" placeholder="you@email.com" id="signup-email">
+      </div>
+      <div style="margin-bottom:1.5rem">
+        <label class="label">Password</label>
+        <input class="input" type="password" placeholder="Min. 6 characters" id="signup-password" minlength="6">
+      </div>
+      <div id="signup-error" class="err" style="margin-bottom:1rem;display:none"></div>
+      <button class="btn btn-accent" style="width:100%;justify-content:center;padding:.75rem" onclick="doSignup()" id="signup-btn">Create my profile →</button>
+      <p style="text-align:center;margin-top:1.25rem;font-size:.82rem;color:var(--muted)">Already have an account? <a style="color:#ff4444;cursor:pointer" onclick="navigate('login')">Log in</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ LOGIN PAGE ═══ -->
+<div id="page-login" class="page" style="padding-top:60px">
+  <div style="min-height:calc(100vh - 60px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;position:relative;overflow:hidden">
+    <div style="position:absolute;top:10%;left:50%;transform:translateX(-50%);width:600px;height:400px;background:radial-gradient(ellipse,rgba(255,32,32,.08) 0%,transparent 70%);pointer-events:none"></div>
+    <div style="font-family:'Space Mono',monospace;font-weight:700;font-size:1.4rem;background:linear-gradient(90deg,#ff2020,#ff6060);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:2rem;cursor:pointer" onclick="navigate('home')">kArz.lol</div>
+    <div class="card" style="width:100%;max-width:420px;border-radius:18px;padding:2rem;box-shadow:0 0 40px rgba(255,32,32,.1)">
+      <h1 style="font-size:1.4rem;font-weight:700;margin-bottom:.4rem">Welcome back</h1>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1.75rem">Log in to your kArz.lol account.</p>
+      <div style="margin-bottom:1rem"><label class="label">Email</label><input class="input" type="email" placeholder="you@email.com" id="login-email"></div>
+      <div style="margin-bottom:1.5rem"><label class="label">Password</label><input class="input" type="password" placeholder="••••••••" id="login-password"></div>
+      <div id="login-error" class="err" style="margin-bottom:1rem;display:none"></div>
+      <button class="btn btn-accent" style="width:100%;justify-content:center;padding:.75rem" onclick="doLogin()" id="login-btn">Log in →</button>
+      <p style="text-align:center;margin-top:1.25rem;font-size:.82rem;color:var(--muted)">No account yet? <a style="color:#ff4444;cursor:pointer" onclick="navigate('signup')">Sign up free</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ DASHBOARD PAGE ═══ -->
+<div id="page-dashboard" class="page" style="padding-top:60px">
+  <div style="max-width:1100px;margin:0 auto;padding:2rem 2rem 4rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;flex-wrap:wrap;gap:1rem">
+      <div>
+        <h1 style="font-size:1.6rem;font-weight:700;margin-bottom:4px">Dashboard</h1>
+        <a id="dash-profile-link" href="#" style="font-size:.85rem;color:#ff4444;font-family:monospace" target="_blank"></a>
+      </div>
+      <div style="display:flex;gap:.75rem;align-items:center">
+        <span id="save-msg" style="font-size:.82rem;display:none"></span>
+        <button class="btn btn-accent" onclick="saveProfile()" id="save-btn">Save changes</button>
+      </div>
+    </div>
+
+    <!-- Analytics -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:2rem">
+      <div class="card"><div style="font-size:.78rem;color:var(--muted);margin-bottom:6px">👁️ Views (30d)</div><div id="dash-views" style="font-size:1.8rem;font-weight:700;font-family:monospace">—</div></div>
+      <div class="card"><div style="font-size:.78rem;color:var(--muted);margin-bottom:6px">🔗 Clicks (30d)</div><div id="dash-clicks" style="font-size:1.8rem;font-weight:700;font-family:monospace">—</div></div>
+      <div class="card"><div style="font-size:.78rem;color:var(--muted);margin-bottom:6px">📍 Links</div><div id="dash-link-count" style="font-size:1.8rem;font-weight:700;font-family:monospace">—</div></div>
+      <div class="card" style="display:flex;flex-direction:column;justify-content:center"><div style="font-size:.78rem;color:var(--muted);margin-bottom:6px">Your link</div><code id="dash-url-display" style="font-size:.82rem;color:#ff4444;word-break:break-all"></code></div>
+    </div>
+
+    <div class="dash-grid">
+      <!-- LEFT -->
+      <div style="display:flex;flex-direction:column;gap:1.5rem">
+        <div class="card">
+          <h2 style="font-size:1rem;font-weight:600;margin-bottom:1.25rem;padding-bottom:.75rem;border-bottom:1px solid var(--border)">Profile</h2>
+          <div style="margin-bottom:1rem"><label class="label">Avatar emoji</label><input class="input" id="dash-emoji" maxlength="2" style="width:60px;text-align:center;font-size:1.5rem" oninput="updatePreview()"></div>
+          <div style="margin-bottom:1rem"><label class="label">Display name</label><input class="input" id="dash-name" placeholder="Your name" maxlength="50" oninput="updatePreview()"></div>
+          <div style="margin-bottom:1rem">
+            <label class="label">Bio</label>
+            <textarea class="input" id="dash-bio" placeholder="Tell people who you are..." rows="3" maxlength="160" style="resize:vertical" oninput="updatePreview()"></textarea>
+            <div style="font-size:.72rem;color:var(--muted);margin-top:4px;text-align:right"><span id="bio-count">0</span>/160</div>
+          </div>
+        </div>
+        <div class="card">
+          <h2 style="font-size:1rem;font-weight:600;margin-bottom:1.25rem;padding-bottom:.75rem;border-bottom:1px solid var(--border)">Theme</h2>
+          <div id="theme-picker" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div style="display:flex;flex-direction:column;gap:1.5rem">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;padding-bottom:.75rem;border-bottom:1px solid var(--border)">
+            <h2 style="font-size:1rem;font-weight:600">Links</h2>
+            <button class="btn btn-accent" style="padding:.35rem .85rem;font-size:.78rem" onclick="toggleAddLink()" id="add-link-toggle-btn">+ Add link</button>
+          </div>
+          <div id="add-link-form" style="display:none;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:1rem;margin-bottom:1rem">
+            <div style="display:flex;gap:8px;margin-bottom:8px">
+              <input class="input" id="new-link-icon" value="🔗" maxlength="2" style="width:52px;text-align:center;font-size:1.2rem">
+              <input class="input" id="new-link-title" placeholder="Title (e.g. My YouTube)" style="flex:1">
+            </div>
+            <input class="input" id="new-link-url" placeholder="URL (e.g. youtube.com/...)" style="margin-bottom:8px">
+            <div id="link-error" class="err" style="margin-bottom:8px;display:none"></div>
+            <button class="btn btn-accent" style="width:100%;justify-content:center;padding:.55rem" onclick="addLink()">Add link</button>
+          </div>
+          <div id="links-list" style="display:flex;flex-direction:column;gap:8px"></div>
+          <p id="no-links-msg" style="font-size:.85rem;color:var(--muted);text-align:center;padding:1.5rem 0;display:none">No links yet. Add your first one!</p>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size:1rem;font-weight:600;margin-bottom:1.25rem;padding-bottom:.75rem;border-bottom:1px solid var(--border)">Preview</h2>
+          <div style="display:flex;justify-content:center">
+            <div id="mini-profile-card" style="width:240px;border-radius:16px;overflow:hidden;border:1px solid var(--border2)">
+              <div id="mini-banner" style="height:70px;position:relative">
+                <div id="mini-avatar" style="width:50px;height:50px;border-radius:50%;position:absolute;bottom:-25px;left:14px;display:flex;align-items:center;justify-content:center;font-size:1.1rem"></div>
+              </div>
+              <div id="mini-body" style="padding:32px 14px 14px">
+                <div id="mini-name" style="font-size:.9rem;font-weight:700;margin-bottom:2px"></div>
+                <div id="mini-handle" style="font-size:.7rem;font-family:monospace;margin-bottom:.5rem;opacity:.8"></div>
+                <div id="mini-bio-text" style="font-size:.72rem;line-height:1.5;margin-bottom:.75rem"></div>
+                <div id="mini-links" style="display:flex;flex-direction:column;gap:5px"></div>
+              </div>
+            </div>
+          </div>
+          <div style="text-align:center;margin-top:1rem">
+            <button class="btn btn-ghost" style="font-size:.8rem;padding:.45rem 1rem" onclick="viewProfile()">View live profile ↗</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PROFILE PAGE ═══ -->
+<div id="page-profile" class="page">
+  <div id="profile-page" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem 1rem">
+    <div id="profile-glow" style="position:fixed;top:10%;left:50%;transform:translateX(-50%);width:500px;height:400px;pointer-events:none;z-index:0"></div>
+    <div style="width:100%;max-width:420px;position:relative;z-index:1">
+      <div id="profile-card-wrap" style="border-radius:20px;overflow:hidden">
+        <div id="profile-banner" style="height:110px;position:relative;overflow:hidden">
+          <div style="position:absolute;inset:0" id="profile-banner-pattern"></div>
+          <div id="profile-avatar-wrap" style="position:absolute;bottom:-40px;left:24px">
+            <div id="profile-avatar" style="width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:2rem;border-width:4px;border-style:solid"></div>
+          </div>
+        </div>
+        <div id="profile-body" style="padding:52px 24px 24px">
+          <div id="profile-display-name" style="font-size:1.3rem;font-weight:700;margin-bottom:3px"></div>
+          <div id="profile-handle-display" style="font-size:.82rem;font-family:monospace;margin-bottom:.75rem;opacity:.8"></div>
+          <p id="profile-bio-display" style="font-size:.9rem;line-height:1.6;margin-bottom:1.5rem"></p>
+          <div id="profile-links-list" style="display:flex;flex-direction:column;gap:10px"></div>
+          <p id="profile-no-links" style="font-size:.85rem;text-align:center;padding:1rem 0;display:none">No links yet.</p>
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:1.25rem">
+        <a onclick="navigate('home')" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;font-size:.78rem;font-family:monospace;font-weight:700;cursor:pointer" id="profile-badge">✦ kArz.lol</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ NOT FOUND ═══ -->
+<div id="page-404" class="page">
+  <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem">
+    <div style="font-size:3rem;margin-bottom:1rem">😶</div>
+    <h1 style="font-size:1.5rem;font-weight:700;margin-bottom:.5rem">Profile not found</h1>
+    <p style="color:var(--muted);margin-bottom:1.5rem">This username doesn't exist yet.</p>
+    <button class="btn btn-accent" onclick="navigate('signup')">Claim it on kArz.lol →</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// CONFIG — paste your Supabase credentials here
+// ══════════════════════════════════════════════════════
+const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co'
+const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY'
+// ══════════════════════════════════════════════════════
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+
+const THEMES = {
+  crimson:  {accent:'#ff2020',bg:'#080808',surface:'#110a0a',border:'#3a1515',text:'#f0f0f0',muted:'#664444'},
+  loaded:   {accent:'#c8ff00',bg:'#0a0a0a',surface:'#111',border:'#2e2e2e',text:'#f0f0f0',muted:'#666'},
+  grape:    {accent:'#a855f7',bg:'#0a0010',surface:'#130a1a',border:'#2a1040',text:'#f0f0f0',muted:'#664488'},
+  frost:    {accent:'#3b82f6',bg:'#08080f',surface:'#0d0d18',border:'#1a1a35',text:'#f0f0f0',muted:'#445566'},
+  blaze:    {accent:'#f97316',bg:'#0f0800',surface:'#1a0f00',border:'#3a2010',text:'#f0f0f0',muted:'#665544'},
+  whiteout: {accent:'#111',bg:'#f5f5f5',surface:'#ececec',border:'#ddd',text:'#111',muted:'#888'},
+}
+const THEME_IDS = ['crimson','loaded','grape','frost','blaze','whiteout']
+
+let currentUser = null
+let currentProfile = null
+let currentLinks = []
+let selectedTheme = 'crimson'
+let usernameTimer = null
+let usernameOk = false
+
+// ── AUTH STATE ──────────────────────────────────────────
+sb.auth.onAuthStateChange(async (_e, session) => {
+  currentUser = session?.user ?? null
+  updateNav()
+  if (currentUser && currentPage === 'dashboard') await loadDashboard()
+})
+
+// ── NAVIGATION ──────────────────────────────────────────
+let currentPage = 'home'
+
+function navigate(page, username) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'))
+  currentPage = page
+  window.scrollTo(0,0)
+
+  if (page === 'profile' && username) {
+    loadProfile(username)
+    document.getElementById('page-profile').classList.add('active')
+  } else if (page === '404') {
+    document.getElementById('page-404').classList.add('active')
+  } else {
+    document.getElementById('page-' + page)?.classList.add('active')
+  }
+
+  if (page === 'dashboard') {
+    if (!currentUser) { navigate('login'); return }
+    loadDashboard()
+  }
+  updateNav()
+}
+
+function updateNav() {
+  const loggedIn = !!currentUser
+  document.getElementById('nav-login-btn').style.display = loggedIn ? 'none' : ''
+  document.getElementById('nav-signup-btn').style.display = loggedIn ? 'none' : ''
+  document.getElementById('nav-dashboard-btn').style.display = loggedIn ? '' : 'none'
+  document.getElementById('nav-logout-btn').style.display = loggedIn ? '' : 'none'
+}
+
+// ── CLAIM BARS ──────────────────────────────────────────
+function heroClaim() {
+  const v = document.getElementById('hero-claim-input').value.trim()
+  if (v) sessionStorage.setItem('claim_username', v)
+  navigate('signup')
+}
+function ctaClaim() {
+  const v = document.getElementById('cta-claim-input').value.trim()
+  if (v) sessionStorage.setItem('claim_username', v)
+  navigate('signup')
+}
+
+// ── SIGNUP ──────────────────────────────────────────────
+let checking = false
+
+function showSignupPage() {
+  const prefill = sessionStorage.getItem('claim_username')
+  if (prefill) {
+    document.getElementById('signup-username').value = prefill
+    sessionStorage.removeItem('claim_username')
+    checkUsername(prefill)
+  }
+}
+
+async function checkUsername(val) {
+  const status = document.getElementById('username-status')
+  const msg = document.getElementById('username-msg')
+  const wrap = document.getElementById('username-field-wrap')
+  val = val.replace(/[^a-zA-Z0-9_-]/g,'')
+  document.getElementById('signup-username').value = val
+
+  if (!val || val.length < 2) { status.innerHTML=''; msg.innerHTML=''; wrap.style.borderColor='var(--border2)'; usernameOk=false; return }
+
+  clearTimeout(usernameTimer)
+  status.innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:1.5px"></span>'
+  usernameTimer = setTimeout(async () => {
+    const {data} = await sb.from('profiles').select('username').eq('username', val.toLowerCase()).maybeSingle()
+    usernameOk = !data
+    wrap.style.borderColor = usernameOk ? '#22cc44' : '#ff2020'
+    status.innerHTML = usernameOk ? '<span style="color:#22cc44">✓</span>' : '<span style="color:#ff4444">✕</span>'
+    msg.innerHTML = usernameOk
+      ? '<span style="color:#22cc44;font-size:.8rem">✓ Available!</span>'
+      : '<span style="color:#ff4444;font-size:.8rem">That username is taken.</span>'
+  }, 500)
+}
+
+async function doSignup() {
+  const username = document.getElementById('signup-username').value.trim()
+  const email = document.getElementById('signup-email').value.trim()
+  const password = document.getElementById('signup-password').value
+  const errEl = document.getElementById('signup-error')
+  const btn = document.getElementById('signup-btn')
+
+  const show = msg => { errEl.textContent = msg; errEl.style.display = 'block' }
+  errEl.style.display = 'none'
+
+  if (!username || username.length < 2) return show('Username must be at least 2 characters.')
+  if (!/^[a-zA-Z0-9_-]+$/.test(username)) return show('Letters, numbers, _ and - only.')
+  if (!usernameOk) return show('That username is taken. Try another.')
+  if (!email) return show('Email is required.')
+  if (password.length < 6) return show('Password must be at least 6 characters.')
+
+  btn.innerHTML = '<span class="spinner"></span>'
+  btn.disabled = true
+
+  const {error} = await sb.auth.signUp({email, password, options:{data:{username: username.toLowerCase()}}})
+
+  if (error) { show(error.message); btn.innerHTML='Create my profile →'; btn.disabled=false; return }
+
+  btn.innerHTML = '🎉 Check your email to confirm!'
+  btn.disabled = true
+
+  // Some Supabase configs auto-confirm — try navigating to dashboard
+  setTimeout(() => navigate('dashboard'), 1500)
+}
+
+// ── LOGIN ────────────────────────────────────────────────
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim()
+  const password = document.getElementById('login-password').value
+  const errEl = document.getElementById('login-error')
+  const btn = document.getElementById('login-btn')
+
+  errEl.style.display='none'
+  btn.innerHTML='<span class="spinner"></span>'
+  btn.disabled=true
+
+  const {error} = await sb.auth.signInWithPassword({email, password})
+  if (error) { errEl.textContent='Invalid email or password.'; errEl.style.display='block'; btn.innerHTML='Log in →'; btn.disabled=false; return }
+  navigate('dashboard')
+}
+
+// ── LOGOUT ───────────────────────────────────────────────
+async function logout() {
+  await sb.auth.signOut()
+  currentUser = null; currentProfile = null; currentLinks = []
+  navigate('home')
+}
+
+// ── DASHBOARD ────────────────────────────────────────────
+async function loadDashboard() {
+  if (!currentUser) return
+  const [{data: prof}, {data: lnks}] = await Promise.all([
+    sb.from('profiles').select('*').eq('id', currentUser.id).single(),
+    sb.from('links').select('*').eq('user_id', currentUser.id).order('position')
+  ])
+  currentProfile = prof
+  currentLinks = lnks || []
+  if (!prof) return
+
+  document.getElementById('dash-profile-link').textContent = 'kArz.lol/' + prof.username + ' ↗'
+  document.getElementById('dash-profile-link').onclick = () => navigate('profile', prof.username)
+  document.getElementById('dash-url-display').textContent = 'kArz.lol/' + prof.username
+  document.getElementById('dash-emoji').value = prof.avatar_emoji || '🎯'
+  document.getElementById('dash-name').value = prof.display_name || ''
+  document.getElementById('dash-bio').value = prof.bio || ''
+  document.getElementById('bio-count').textContent = (prof.bio || '').length
+  selectedTheme = prof.theme || 'crimson'
+
+  const since = new Date(Date.now() - 30*24*60*60*1000).toISOString()
+  const [{count: views}, {count: clicks}] = await Promise.all([
+    sb.from('page_views').select('*',{count:'exact',head:true}).eq('profile_username', prof.username).gte('viewed_at', since),
+    sb.from('link_clicks').select('*',{count:'exact',head:true}).in('link_id', currentLinks.map(l=>l.id).concat(['00000000-0000-0000-0000-000000000000'])).gte('clicked_at', since)
+  ])
+  document.getElementById('dash-views').textContent = views || 0
+  document.getElementById('dash-clicks').textContent = clicks || 0
+
+  buildThemePicker()
+  renderLinksList()
+  updatePreview()
+}
+
+function buildThemePicker() {
+  const container = document.getElementById('theme-picker')
+  container.innerHTML = ''
+  THEME_IDS.forEach(id => {
+    const t = THEMES[id]
+    const div = document.createElement('div')
+    div.className = 'theme-opt'
+    div.style.cssText = `border:2px solid ${selectedTheme===id ? t.accent : '#2a1010'};box-shadow:${selectedTheme===id ? '0 0 12px '+t.accent+'44' : 'none'};border-radius:10px;overflow:hidden;cursor:pointer;transition:border-color .2s`
+    div.innerHTML = `<div style="height:44px;background:${t.bg};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px">
+      <div style="height:3px;border-radius:999px;width:70%;background:${t.accent};opacity:0.9"></div>
+      <div style="height:3px;border-radius:999px;width:50%;background:${t.accent};opacity:0.6"></div>
+      <div style="height:3px;border-radius:999px;width:35%;background:${t.accent};opacity:0.35"></div>
+    </div><div style="font-size:.7rem;font-weight:600;padding:4px 6px;background:#1a0e0e;border-top:1px solid #2a1010;text-align:center">${id.charAt(0).toUpperCase()+id.slice(1)}</div>`
+    div.onclick = () => { selectedTheme = id; buildThemePicker(); updatePreview() }
+    container.appendChild(div)
+  })
+}
+
+function renderLinksList() {
+  const list = document.getElementById('links-list')
+  const none = document.getElementById('no-links-msg')
+  document.getElementById('dash-link-count').textContent = currentLinks.length
+  list.innerHTML = ''
+  if (currentLinks.length === 0) { none.style.display='block'; return }
+  none.style.display = 'none'
+  currentLinks.forEach(link => {
+    const div = document.createElement('div')
+    div.style.cssText = 'display:flex;align-items:center;gap:10px;padding:.6rem .9rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px'
+    div.innerHTML = `<span style="font-size:1.1rem">${link.icon}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.85rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${link.title}</div>
+        <div style="font-size:.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${link.url}</div>
+      </div>
+      <button onclick="deleteLink('${link.id}')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:.85rem;padding:.2rem .5rem;border-radius:4px" onmouseenter="this.style.color='#ff4444'" onmouseleave="this.style.color='var(--muted)'">✕</button>`
+    list.appendChild(div)
+  })
+  updatePreview()
+}
+
+function toggleAddLink() {
+  const form = document.getElementById('add-link-form')
+  const btn = document.getElementById('add-link-toggle-btn')
+  const open = form.style.display === 'none'
+  form.style.display = open ? 'block' : 'none'
+  btn.textContent = open ? '✕ Cancel' : '+ Add link'
+  if (open) { document.getElementById('new-link-title').focus() }
+}
+
+async function addLink() {
+  const icon = document.getElementById('new-link-icon').value || '🔗'
+  const title = document.getElementById('new-link-title').value.trim()
+  const rawUrl = document.getElementById('new-link-url').value.trim()
+  const errEl = document.getElementById('link-error')
+  errEl.style.display='none'
+
+  if (!title) { errEl.textContent='Title is required.'; errEl.style.display='block'; return }
+  if (!rawUrl) { errEl.textContent='URL is required.'; errEl.style.display='block'; return }
+  const url = rawUrl.startsWith('http') ? rawUrl : 'https://'+rawUrl
+
+  const {data, error} = await sb.from('links').insert({
+    user_id: currentUser.id, title, url, icon, position: currentLinks.length
+  }).select().single()
+
+  if (error) { errEl.textContent='Failed to add link.'; errEl.style.display='block'; return }
+  currentLinks.push(data)
+  document.getElementById('new-link-icon').value='🔗'
+  document.getElementById('new-link-title').value=''
+  document.getElementById('new-link-url').value=''
+  toggleAddLink()
+  renderLinksList()
+}
+
+async function deleteLink(id) {
+  await sb.from('links').delete().eq('id', id)
+  currentLinks = currentLinks.filter(l => l.id !== id)
+  renderLinksList()
+}
+
+async function saveProfile() {
+  if (!currentUser || !currentProfile) return
+  const btn = document.getElementById('save-btn')
+  const msg = document.getElementById('save-msg')
+  btn.innerHTML='<span class="spinner"></span>'; btn.disabled=true
+
+  const {error} = await sb.from('profiles').update({
+    display_name: document.getElementById('dash-name').value,
+    bio: document.getElementById('dash-bio').value,
+    avatar_emoji: document.getElementById('dash-emoji').value,
+    theme: selectedTheme
+  }).eq('id', currentUser.id)
+
+  btn.innerHTML='Save changes'; btn.disabled=false
+  msg.style.display='block'
+  msg.style.color = error ? '#ff4444' : '#22cc44'
+  msg.textContent = error ? '❌ Failed to save.' : '✓ Profile saved!'
+  setTimeout(() => msg.style.display='none', 3000)
+
+  if (!error) { currentProfile.display_name=document.getElementById('dash-name').value; currentProfile.bio=document.getElementById('dash-bio').value; currentProfile.avatar_emoji=document.getElementById('dash-emoji').value; currentProfile.theme=selectedTheme }
+}
+
+function updatePreview() {
+  const t = THEMES[selectedTheme] || THEMES.crimson
+  const emoji = document.getElementById('dash-emoji')?.value || '🎯'
+  const name = document.getElementById('dash-name')?.value || (currentProfile?.username || '')
+  const bio = document.getElementById('dash-bio')?.value || ''
+  document.getElementById('bio-count').textContent = bio.length
+
+  const card = document.getElementById('mini-profile-card')
+  if (card) card.style.background = t.surface
+
+  const banner = document.getElementById('mini-banner')
+  if (banner) banner.style.background = `linear-gradient(135deg,${t.accent}22,${t.accent}08)`
+
+  const avatar = document.getElementById('mini-avatar')
+  if (avatar) { avatar.textContent=emoji; avatar.style.background=`linear-gradient(135deg,${t.accent},${t.accent}88)`; avatar.style.borderColor=t.surface }
+
+  const mn = document.getElementById('mini-name')
+  if (mn) { mn.textContent=name; mn.style.color=t.text }
+
+  const mh = document.getElementById('mini-handle')
+  if (mh) { mh.textContent='kArz.lol/'+(currentProfile?.username||''); mh.style.color=t.accent }
+
+  const mb = document.getElementById('mini-bio-text')
+  if (mb) { mb.textContent=bio; mb.style.color=t.muted }
+
+  const ml = document.getElementById('mini-links')
+  if (ml) {
+    ml.innerHTML=''
+    currentLinks.slice(0,4).forEach(l => {
+      const d=document.createElement('div')
+      d.style.cssText=`display:flex;align-items:center;gap:6px;padding:5px 8px;background:${t.bg};border:1px solid ${t.border};border-radius:6px;font-size:.72rem;color:${t.text}`
+      d.innerHTML=`<span>${l.icon}</span>${l.title}`
+      ml.appendChild(d)
+    })
+    if (currentLinks.length===0) { ml.innerHTML=`<div style="font-size:.72rem;color:${t.muted};text-align:center;padding:.5rem 0">Add links above</div>` }
+  }
+}
+
+function viewProfile() {
+  if (currentProfile) navigate('profile', currentProfile.username)
+}
+
+// ── PUBLIC PROFILE ───────────────────────────────────────
+async function loadProfile(username) {
+  const [{data: prof}, ] = await Promise.all([
+    sb.from('profiles').select('*').eq('username', username.toLowerCase()).maybeSingle()
+  ])
+
+  if (!prof) { navigate('404'); return }
+
+  const {data: links} = await sb.from('links').select('*').eq('user_id', prof.id).order('position')
+  sb.from('page_views').insert({profile_username: username.toLowerCase()}).then(()=>{})
+
+  const t = THEMES[prof.theme] || THEMES.crimson
+  const page = document.getElementById('profile-page')
+  page.style.background = t.bg
+  page.style.color = t.text
+
+  document.getElementById('profile-glow').style.background = `radial-gradient(ellipse,${t.accent}15 0%,transparent 70%)`
+  document.getElementById('profile-card-wrap').style.background = t.surface
+  document.getElementById('profile-card-wrap').style.border = `1px solid ${t.border}`
+  document.getElementById('profile-card-wrap').style.boxShadow = `0 0 40px ${t.accent}18`
+
+  const banner = document.getElementById('profile-banner')
+  banner.style.background = `linear-gradient(135deg,${t.accent}22,${t.accent}08)`
+  document.getElementById('profile-banner-pattern').style.backgroundImage = `repeating-linear-gradient(45deg,transparent,transparent 20px,${t.accent}06 20px,${t.accent}06 21px)`
+
+  const av = document.getElementById('profile-avatar')
+  av.textContent = prof.avatar_emoji || '🎯'
+  av.style.background = `linear-gradient(135deg,${t.accent},${t.accent}88)`
+  av.style.borderColor = t.surface
+  av.style.boxShadow = `0 0 24px ${t.accent}44`
+
+  document.getElementById('profile-body').style.background = t.surface
+  document.getElementById('profile-display-name').textContent = prof.display_name || prof.username
+  document.getElementById('profile-display-name').style.color = t.text
+  document.getElementById('profile-handle-display').textContent = 'kArz.lol/' + prof.username
+  document.getElementById('profile-handle-display').style.color = t.accent
+
+  const bioEl = document.getElementById('profile-bio-display')
+  bioEl.textContent = prof.bio || ''
+  bioEl.style.color = t.muted
+  bioEl.style.display = prof.bio ? '' : 'none'
+
+  const linksEl = document.getElementById('profile-links-list')
+  const noneEl = document.getElementById('profile-no-links')
+  linksEl.innerHTML = ''
+  if (!links || links.length === 0) { noneEl.style.display='block'; noneEl.style.color=t.muted }
+  else {
+    noneEl.style.display='none'
+    links.forEach(link => {
+      const a = document.createElement('a')
+      a.href = link.url
+      a.target = '_blank'
+      a.rel = 'noopener noreferrer'
+      a.style.cssText=`display:flex;align-items:center;gap:12px;padding:.75rem 1rem;background:${t.bg};border:1px solid ${t.border};border-radius:10px;color:${t.text};text-decoration:none;font-size:.9rem;font-weight:500;transition:all .2s;cursor:pointer`
+      a.innerHTML=`<span style="font-size:1.1rem">${link.icon}</span>${link.title}<span style="margin-left:auto;color:${t.muted};font-size:.8rem">→</span>`
+      a.onmouseenter=()=>{a.style.borderColor=t.accent;a.style.transform='translateX(4px)';a.style.boxShadow=`0 0 14px ${t.accent}22`}
+      a.onmouseleave=()=>{a.style.borderColor=t.border;a.style.transform='';a.style.boxShadow=''}
+      a.onclick=()=>sb.from('link_clicks').insert({link_id:link.id}).then(()=>{})
+      linksEl.appendChild(a)
+    })
+  }
+
+  const badge = document.getElementById('profile-badge')
+  badge.style.background = `${t.accent}12`
+  badge.style.border = `1px solid ${t.accent}30`
+  badge.style.color = t.accent
+
+  document.title = (prof.display_name || prof.username) + ' — kArz.lol'
+}
+
+// ── MOUSE TILT ──────────────────────────────────────────
+(function(){
+  if(window.matchMedia('(hover:none) and (pointer:coarse)').matches) return
+  function attachTilt(el){
+    if(!el||el._tilt) return
+    el._tilt=true
+    el.addEventListener('mousemove',e=>{
+      const r=el.getBoundingClientRect()
+      const x=(e.clientX-r.left)/r.width-.5
+      const y=(e.clientY-r.top)/r.height-.5
+      el.style.transform=`perspective(600px) rotateX(${-y*12}deg) rotateY(${x*12}deg) translateZ(8px)`
+      el.style.boxShadow=`${-x*20}px ${y*20}px 36px rgba(255,32,32,.18)`
+    })
+    el.addEventListener('mouseleave',()=>{el.style.transform='';el.style.boxShadow=''})
+  }
+  setInterval(()=>{
+    document.querySelectorAll('#demo-card,.theme-opt').forEach(attachTilt)
+  },500)
+})()
+
+// ── URL ROUTING (hash-based) ────────────────────────────
+function handleHash() {
+  const hash = location.hash.replace('#','') || 'home'
+  if(hash.startsWith('u/')) {
+    navigate('profile', hash.replace('u/',''))
+  } else if(['home','signup','login','dashboard'].includes(hash)) {
+    navigate(hash)
+    if(hash==='signup') showSignupPage()
+  } else if(hash) {
+    // treat as username shortcut
+    navigate('profile', hash)
+  } else {
+    navigate('home')
+  }
+}
+
+window.addEventListener('hashchange', handleHash)
+
+// Override navigate to also set hash
+const _navigate = navigate
+window.navigate = function(page, username) {
+  if(page==='profile' && username) location.hash='u/'+username
+  else if(page==='home') location.hash=''
+  else location.hash=page
+  _navigate(page, username)
+  if(page==='signup') showSignupPage()
+}
+
+// Init
+;(async()=>{
+  const {data:{session}} = await sb.auth.getSession()
+  currentUser = session?.user ?? null
+  updateNav()
+  handleHash()
+})()
+</script>
+</body>
+</html>
